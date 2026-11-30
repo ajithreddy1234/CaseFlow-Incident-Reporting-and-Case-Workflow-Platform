@@ -1,6 +1,6 @@
 # Deploy CaseFlow to an existing EC2 instance
 
-This runbook uses an Ubuntu EC2 instance in `ap-southeast-2`. The available host is a `t3.micro` shared with Model Serve. It passed the EC2 status checks, and capacity and port usage still need to be measured. The launch and deployment are pending.
+This runbook uses an Ubuntu EC2 instance in `ap-southeast-2`. The available host is a `t3.micro` shared with Model Serve. The first release is running privately over an SSH tunnel. AWS provisioning for GitHub-based deployment and public HTTPS are pending.
 
 ## 1. Check the existing server
 
@@ -49,9 +49,11 @@ Set `CASEFLOW_HOST` to your public hostname or IP without a port and `CASEFLOW_O
 
 ## 4. Set up HTTPS
 
+The initial private deployment uses the optional `compose.private.yaml` overlay, which limits each container's memory and adds an Nginx TLS listener at `127.0.0.1:18443`. Keep `compose.private.yaml` and `private-tls.conf` alongside `compose.ec2.yaml` on that host. It uses a host-generated certificate under `/opt/caseflow/tls/` for the localhost origin. The deployment script automatically uses this overlay and checks the private HTTPS endpoint when the overlay is present. Leave `APP_URL` empty for a private deployment.
+
 The web container binds to loopback. Expose only the HTTPS reverse proxy. Keep PostgreSQL, Redis, and Gunicorn on the Compose network.
 
-A stable public IP can use a publicly trusted IP certificate. The current auto-assigned IP can change after stop/start. If you choose an Elastic IP, review its cost and effect on Model Serve before associating it. The certificate lasts six days and needs automated renewal. Certbot 5.4+ supports webroot issuance for IP addresses. [Let's Encrypt's IP certificate guide](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)
+For public access, first verify the existing proxy and replace the private TLS entry point in a planned change. A stable public IP can use a publicly trusted IP certificate. The current auto-assigned IP can change after stop/start. If you choose an Elastic IP, review its cost and effect on Model Serve before associating it. The certificate lasts six days and needs automated renewal. Certbot 5.4+ supports webroot issuance for IP addresses. [Let's Encrypt's IP certificate guide](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)
 
 Inspect the existing reverse proxy before setting up a listener. If Model Serve already handles ports 80 or 443, add CaseFlow's host separately within that proxy after checking for a conflicting host. An existing service that uses the exact same IP and port needs a different hostname, a separate HTTPS port, or another server for CaseFlow. CaseFlow expects to be served at the root of its origin.
 
@@ -87,7 +89,7 @@ After the pull request is merged and the server is ready, open **Actions → Cas
 
 ## 6. Verify the first release
 
-On the server, create a unique administrator using Django's interactive prompt:
+On the server, create a unique administrator using Django's interactive prompt. Add `-f compose.private.yaml` after the first `-f` option if the private overlay is installed.
 
 ```bash
 sudo sh -c 'cd /opt/caseflow && docker compose --env-file server.env --env-file release.env -f compose.ec2.yaml exec api python manage.py createsuperuser'

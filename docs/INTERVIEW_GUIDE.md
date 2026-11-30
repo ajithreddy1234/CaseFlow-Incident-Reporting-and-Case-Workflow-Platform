@@ -34,6 +34,6 @@ Describe your use of development tools and assistance honestly. Practice explain
 - Implemented and tested the full-stack application locally with Docker and PostgreSQL.
 - Executed GitHub Actions in the intended GitHub repository. See the validation record for the run and results.
 - Implemented separate deployment configurations for ECS and EC2. EC2 uses GitHub OIDC, ECR, Systems Manager, and Docker Compose.
-- AWS deployment and EC2 continuous deployment are pending. Do not say the application is live on AWS until the deployment and application checks have actually completed.
+- Deployed a private release manually on the shared EC2 server. GitHub Actions has run CI. The first automated AWS deployment is pending provisioning.
 
 The existing repository previously contained a different Django-template implementation with evidence uploads, maps, and public alerts. The new implementation satisfies the supplied incident-management requirements; it does not migrate that older application's records or preserve all of its separate features. Its original history remains available.

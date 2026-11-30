@@ -1,6 +1,6 @@
 # Validation record
 
-Verified locally and in GitHub Actions on 30 November 2026. AWS deployment is pending server setup.
+Verified locally and in GitHub Actions on 30 November 2026. The application also has a private EC2 release.
 
 | Check | Result |
 | --- | --- |
@@ -27,7 +27,7 @@ Security tests cover reporter visibility across list/detail/search/comments/acti
 - GitHub Actions [run 46424140496](https://github.com/ajithreddy1234/caseflow/actions/runs/46424140496) passed for commit `0dc73947f373a97965f2e301512b07a32c0adbca`: 39 backend tests (97% coverage on the CI runner), 9 frontend tests, and 3 Playwright browser tests. Infrastructure and Docker smoke checks also passed. The same five CI jobs passed in the [existing repository pull request run 46426131838](https://github.com/ajithreddy1234/CaseFlow-Incident-Reporting-and-Case-Workflow-Platform/actions/runs/46426131838).
 - The AWS deployment job was skipped because no AWS deployment role is configured. A green CI run does not establish successful cloud deployment.
 - The EC2 Compose smoke test passed locally. It checks Django production settings, PostgreSQL migrations, the React fallback route, API health, HTTPS redirects, and the Secure attribute on the CSRF cookie. Both CloudFormation templates passed linting.
-- AWS resources for CaseFlow are pending. A live deployment, instance capacity, IAM access, ECR publishing, SSM invocation, and public HTTPS still need verification.
+- The first private EC2 release uses Docker Compose on the existing Ubuntu instance. ECR publishing, SSM invocation, automated release from GitHub, and public HTTPS remain unverified.
 - Dependency audits report known advisories at the time of execution; they are not a guarantee against all vulnerabilities.
 
 The local Docker application is retained for use. Temporary Vite/Django development servers and the separate test PostgreSQL container are stopped after verification. Start or stop the delivered application with the commands in the README.
