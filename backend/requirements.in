@@ -6,4 +6,4 @@ psycopg[binary]>=3.2,<4
 gunicorn>=23,<24
 whitenoise>=6.9,<7
 drf-spectacular>=0.28,<0.30
-redis>=6,<8
+redis>=8.2.0,<9
