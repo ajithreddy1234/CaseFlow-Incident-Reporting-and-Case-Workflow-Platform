@@ -1,0 +1,62 @@
+name: caseflow
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: caseflow
+      POSTGRES_USER: caseflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in server.env}
+    command: [postgres, -c, shared_buffers=32MB, -c, max_connections=25]
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U caseflow -d caseflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    logging: *logging
+    restart: unless-stopped
+  cache:
+    image: redis:7-alpine
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 32mb, --maxmemory-policy, allkeys-lru]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+    restart: unless-stopped
+  api:
+    image: ${API_IMAGE:?An API image digest is required}
+    environment:
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in server.env}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,${CASEFLOW_HOST:?Set CASEFLOW_HOST in server.env}
+      CSRF_TRUSTED_ORIGINS: ${CASEFLOW_ORIGIN:?Set CASEFLOW_ORIGIN in server.env}
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in server.env}
+      POSTGRES_SSLMODE: disable
+      REDIS_URL: redis://cache:6379/1
+      TRUST_PROXY: "true"
+      ALLOW_REGISTRATION: "false"
+    command: [gunicorn, "config.wsgi:application", --bind, "0.0.0.0:8000", --workers, "1", --threads, "2", --timeout, "60", --access-logfile, "-", --error-logfile, "-", --worker-tmp-dir, /tmp]
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_healthy}
+    read_only: true
+    tmpfs: [/tmp]
+    logging: *logging
+    restart: unless-stopped
+  web:
+    image: ${WEB_IMAGE:?A web image digest is required}
+    ports: ["127.0.0.1:${CASEFLOW_PORT:-18080}:8080"]
+    environment:
+      API_UPSTREAM: api:8000
+    depends_on:
+      api: {condition: service_healthy}
+    logging: *logging
+    restart: unless-stopped
+volumes:
+  postgres_data:
