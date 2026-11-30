@@ -1,371 +1,179 @@
-<div align="center">
-
-<img src="logo.png" alt="CaseFlow Logo" width="120">
-
 # CaseFlow
 
-### Incident Reporting and Case Workflow Platform
+A full stack incident management workspace built with React, TypeScript, Django REST Framework, PostgreSQL, JWT, Docker, and GitHub Actions. AWS deployment infrastructure is included; this delivery is local, as requested.
 
-A Django-based platform that enables citizens to report incidents with supporting evidence and allows authorized police staff to review, prioritize, investigate, and manage cases through a structured workflow.
+## Start the application
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Django](https://img.shields.io/badge/Django-5.1-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
-[![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-UI-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+Install Docker Desktop (or Docker Engine with Compose v2), start Docker, and run from this directory:
 
-</div>
+```bash
+bash scripts/dev.sh
+```
 
----
+Open **http://localhost:8080**. The script copies `.env.example` to `.env` only if needed, builds both images, starts PostgreSQL/Redis/API/web, applies migrations, waits for health checks, and seeds the local demo. Data survives container restarts.
 
-## Overview
+| Email | Role |
+| --- | --- |
+| admin@caseflow.local | Administrator |
+| responder@caseflow.local | Responder |
+| reporter@caseflow.local | Reporter |
 
-CaseFlow provides a centralized system for reporting incidents and tracking their progress.
+The default local demo password is **`CaseFlow-demo-2026!`**, configured by `CASEFLOW_DEMO_PASSWORD` in `.env`. Demo seeding is disabled when `DJANGO_DEBUG=false`. Rerunning the seed does not reset existing passwords or duplicate incidents. These credentials are for local demonstration only.
 
-Citizens can submit detailed reports, select the incident location on an interactive map, upload supporting evidence, and monitor status updates. Police staff receive a dedicated dashboard to review incoming reports, assign priorities, update investigation status, add notes, publish public alerts, and view analytics.
+If port 8080 is occupied, change `WEB_PORT` in `.env` and rerun the script. All published ports bind to localhost. PostgreSQL and Redis are reachable only inside the Compose network.
 
-## Key Features
+```bash
+docker compose logs -f --tail=100  # Logs
+docker compose down              # Stop; retain database volume
+bash scripts/backup.sh            # PostgreSQL custom-format backup in work/backups/
+docker compose exec api python manage.py createsuperuser
+```
 
-### Citizen Portal
+## What is implemented
 
-- Secure account registration and login
-- Submit detailed incident reports
-- Specify incident type, description, date, time, and priority
-- Select the incident location using an interactive map
-- Automatic address lookup using reverse geocoding
-- Upload multiple forms of evidence:
-  - Images
-  - Audio recordings
-  - Videos
-- Track submitted reports from a personal dashboard
-- Search and filter reports
-- View report status and police notes
-- Receive notifications when a report is submitted or updated
-- View public safety alerts
-- View and update profile information
+- Incident reporting, details, editing, assignment, claiming, and a five-state workflow.
+- Search by title, description, service, or `CF-0001` reference; status, priority, category, ownership, sorting, and pagination.
+- Role-specific dashboards with live database counts, seven-day trends, resolution time, status distribution, and activity.
+- Comments and immutable audit events; closed records remain readable.
+- Email/password registration and login; new accounts can only become reporters.
+- Short-lived JWT access tokens held in memory; rotating HTTP-only refresh cookies, CSRF protection for cookie authentication, logout revocation, and throttling.
+- API-enforced role/object authorization, row locking, and optimistic version checks.
+- Administrator team controls with protections against self-demotion and deactivating owners of non-closed work.
+- Responsive React screens, reusable controls, accessible dialogs, loading/error/empty states, and form validation.
+- Docker images, database migrations, seed command, automated tests, OpenAPI schema, CI, and optional AWS CD.
 
-### Police and Staff Portal
+## Roles and workflow
 
-- Staff-restricted police dashboard
-- View and manage all submitted reports
-- Search reports by crime type, citizen, location, or date
-- Filter reports by:
-  - Status
-  - Crime type
-  - Priority
-- Review complete incident information and evidence
-- Update case status
-- Add investigation notes
-- View citizen profiles and reporting history
-- Publish area-specific public alerts
-- Access case statistics and visual analytics
+| Action | Reporter | Responder | Administrator |
+| --- | --- | --- | --- |
+| Report an incident | Yes | Yes | Yes |
+| Read incidents / comments / activity | Own reports | All incidents | All incidents |
+| Edit details | Own Open reports | Assigned cases; own Open reports | Any non-closed case |
+| Claim an unassigned incident | No | Yes | Assign through controls |
+| Assign / reassign | No | No | Yes |
+| Triage / start / resolve | No | Assigned cases | Yes |
+| Confirm closure | Own resolved reports | Assigned resolved cases | Yes |
+| Reopen a closed case | No | No | Yes, with a reason |
+| Manage users / view authentication audit events | No | No | Yes |
 
-## Case Workflow
+```mermaid
+stateDiagram-v2
+    [*] --> Open
+    Open --> Triaged
+    Triaged --> In_progress: assignee required
+    In_progress --> Resolved: resolution required
+    Resolved --> Closed
+    Resolved --> In_progress
+    Closed --> Open: administrator + reason
+```
 
-Reports move through the following states:
+Every mutation is validated on the server. Requests with stale `version` values receive HTTP 409. Unauthorized incident IDs return 404 to reporters. Role claims supplied by clients are ignored; authorization uses the current database user. Incidents and comments cannot be deleted through the API. PostgreSQL rejects audit UPDATE/DELETE operations through a database trigger. This is an application audit trail, not a cryptographic or externally managed tamper-proof ledger.
+
+## Repository
 
 ```text
-Pending → Under Investigation → Resolved
-                              ↘ Rejected
+backend/                 Django settings, models, services, API, migrations, tests
+frontend/                React/TypeScript application, component and browser tests
+deploy/                  Nginx reverse proxy and security headers
+infra/aws/stack.yaml     AWS CloudFormation infrastructure
+scripts/                 Local startup, backup, ECS deployment
+.github/workflows/       CI and optional OIDC-authenticated deployment
+docs/                    API schema, deployment runbook, validation record
 ```
 
-Each report can also be assigned a priority level:
-
-| Level | Priority |
-|------:|----------|
-| 1 | Very Low |
-| 2 | Low |
-| 3 | Medium |
-| 4 | High |
-| 5 | Critical |
-
-## Technology Stack
-
-### Backend
-
-- Python
-- Django 5.1
-- Django Authentication
-- Django ORM
-- MySQL
-
-### Frontend
-
-- HTML5
-- Tailwind CSS
-- JavaScript
-- Django Templates
-
-### Maps and Visualization
-
-- Leaflet.js
-- OpenStreetMap
-- Nominatim reverse geocoding
-- Chart.js
-
-### Media Handling
-
-- Pillow
-- Django media storage
-- Image, audio, and video uploads
-
-## System Architecture
-
-```text
-Citizen / Police Staff
-          │
-          ▼
- Django Templates + JavaScript
-          │
-          ▼
-     Django Views
-          │
-          ▼
- Django Models and ORM
-          │
-          ▼
-       MySQL
+```mermaid
+flowchart LR
+    Browser[React / TypeScript] --> Proxy[Nginx / same origin]
+    Proxy --> API[Django REST / Gunicorn]
+    API --> DB[(PostgreSQL)]
+    API --> Cache[(Redis throttling)]
 ```
 
-## Data Models
+## Native development
 
-| Model | Purpose |
-|-------|---------|
-| `Profile` | Stores additional citizen information such as phone number and address |
-| `UserCrimeReport` | Stores incident details, status, priority, location, and police notes |
-| `EvidencePhoto` | Stores image evidence associated with a report |
-| `EvidenceAudio` | Stores audio evidence associated with a report |
-| `EvidenceVideo` | Stores video evidence associated with a report |
-| `Alerts` | Stores public safety alerts published by staff |
-| `Notification` | Stores report updates and alert notifications for users |
-
-## Project Structure
-
-```text
-CaseFlow-Incident-Reporting-and-Case-Workflow-Platform/
-├── cr/
-│   ├── settings.py
-│   ├── urls.py
-│   ├── asgi.py
-│   └── wsgi.py
-├── main/
-│   ├── migrations/
-│   ├── admin.py
-│   ├── apps.py
-│   ├── models.py
-│   ├── urls.py
-│   ├── views.py
-│   └── tests.py
-├── static/
-│   └── styles/
-├── templates/
-│   ├── Header.html
-│   ├── PoliceDashboard.html
-│   ├── Update_status.html
-│   ├── View_report.html
-│   ├── alerts.html
-│   ├── edit_profile.html
-│   ├── login.html
-│   ├── police_analytics.html
-│   ├── reporting.html
-│   ├── signin.html
-│   ├── staff_user_profile.html
-│   └── usr_home_pg.html
-├── logo.png
-├── manage.py
-└── requirements.txt
-```
-
-## Getting Started
-
-### Prerequisites
-
-Install the following:
-
-- Python 3.10 or later
-- MySQL Server
-- Git
-
-### 1. Clone the Repository
+Use Python 3.13 and Node 22. The Docker route above requires neither installed on the host.
 
 ```bash
-git clone https://github.com/ajithreddy1234/CaseFlow-Incident-Reporting-and-Case-Workflow-Platform.git
-cd CaseFlow-Incident-Reporting-and-Case-Workflow-Platform
+python3.13 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements-dev.txt
+export DJANGO_DEBUG=true
+export DATABASE_URL='postgresql://YOUR_USER:YOUR_PASSWORD@localhost:5432/caseflow'
+export CASEFLOW_DEMO_PASSWORD='CaseFlow-demo-2026!'
+python backend/manage.py migrate
+python backend/manage.py seed_demo
+CSRF_TRUSTED_ORIGINS=http://127.0.0.1:5173 python backend/manage.py runserver 127.0.0.1:8100
 ```
 
-### 2. Create a Virtual Environment
-
-#### Windows
+In a second terminal:
 
 ```bash
-python -m venv venv
-venv\Scripts\activate
+cd frontend
+npm ci
+API_PROXY_TARGET=http://127.0.0.1:8100 VITE_DEMO_MODE=true npm run dev
 ```
 
-#### macOS or Linux
+Open http://127.0.0.1:5173. Without `DATABASE_URL` or `POSTGRES_HOST`, DEBUG mode permits SQLite for a quick UI trial. Use PostgreSQL for full verification: SQLite does not provide equivalent row locking or the database audit trigger.
+
+## Tests and checks
+
+Activate the Python environment and point `DATABASE_URL` at a disposable local PostgreSQL database whose user can create test databases:
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
+cd backend
+DJANGO_DEBUG=true pytest --cov=cases --cov-report=term-missing --cov-fail-under=90
+DJANGO_DEBUG=true python manage.py makemigrations --check --dry-run
+DJANGO_DEBUG=true python manage.py spectacular --validate --fail-on-warn --file ../docs/openapi.yaml
+cd ../frontend
+npm ci
+npm test
+npm run build
 ```
 
-### 3. Install Dependencies
+The tests include unauthorized object reads/writes, registration privilege injection, refresh replay, CSRF, disabled users, password revocation, invalid workflow transitions, stale writes, comments, audit immutability, simultaneous claims, and deployment failures. Frontend tests exercise forms, server errors, duplicate submissions, token refresh, and authentication headers.
+
+For the Playwright suite, first migrate and seed a **separate disposable PostgreSQL database**, export its `DATABASE_URL` and `CASEFLOW_DEMO_PASSWORD`, and activate the Python environment. Stop development servers so the test suite starts its own processes against that database:
 
 ```bash
-pip install -r requirements.txt
+cd frontend
+npx playwright install chromium
+npm run test:e2e
 ```
 
-### 4. Create the MySQL Database
+`E2E_PYTHON` can select a Python executable. `E2E_BASE_URL` can target an already-running disposable instance. The suite creates persistent test incidents; do not target production. GitHub CI runs this suite in a separate database.
 
-Open MySQL and run:
+## API contract
 
-```sql
-CREATE DATABASE CrimeTracker;
-```
+The complete contract is in [docs/openapi.yaml](docs/openapi.yaml). An authenticated `GET /api/schema/` returns the generated schema. Authentication endpoints use the same origin and a CSRF cookie/header; protected APIs use `Authorization: Bearer <access>`.
 
-Update the database configuration in `cr/settings.py` with your local MySQL username and password.
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/health/` | Database readiness |
+| GET | `/api/auth/csrf/` | CSRF initialization |
+| POST | `/api/auth/register/`, `/login/`, `/refresh/`, `/logout/` | Under the `/api/auth` prefix |
+| GET | `/api/auth/me/` | Current user |
+| GET / POST | `/api/incidents/` | List / report |
+| GET / PATCH | `/api/incidents/{id}/` | Detail / versioned edit |
+| POST | `/api/incidents/{id}/assign/` | `{assignee_id, version}` |
+| POST | `/api/incidents/{id}/claim/` | `{version}` |
+| POST | `/api/incidents/{id}/transition/` | `{status, version, note}` |
+| GET / POST | `/api/incidents/{id}/comments/` | Paginated comments / `{body}` |
+| GET | `/api/incidents/{id}/activity/` | Paginated audit events |
+| GET | `/api/dashboard/`, `/api/audit/`, `/api/assignees/` | Dashboard, audit, eligible owners |
+| GET / PATCH | `/api/users/`, `/api/users/{id}/` | Admin user list / `{role, is_active}` |
 
-A recommended environment-based configuration is:
+List parameters: `search`, `status`, `priority`, `category`, `scope=mine|unassigned|all`, `ordering=created_at|-created_at|updated_at|-updated_at|title`, `page`, `page_size` (maximum 100). Default page size is 12. Errors use `{detail, errors}`; CSRF middleware can return a standard Django 403 response, which the frontend handles.
 
-```python
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME": os.getenv("DB_NAME", "CrimeTracker"),
-        "USER": os.getenv("DB_USER", "root"),
-        "PASSWORD": os.getenv("DB_PASSWORD"),
-        "HOST": os.getenv("DB_HOST", "localhost"),
-        "PORT": os.getenv("DB_PORT", "3306"),
-    }
-}
-```
+Access tokens expire after 10 minutes; refresh cookies expire after one day and rotate on use. Logout blacklists the refresh token and clears browser memory. An already issued bearer token can remain valid until expiry; deactivating a user or changing their password also rejects their token. Credentials are never stored in localStorage or sessionStorage.
 
-Create a `.env` file in the project root:
+## Deployment and operation
 
-```env
-SECRET_KEY=replace-with-a-secure-secret-key
-DB_NAME=CrimeTracker
-DB_USER=root
-DB_PASSWORD=your-mysql-password
-DB_HOST=localhost
-DB_PORT=3306
-```
+For the existing EC2 server, start with [docs/EC2_DEPLOYMENT.md](docs/EC2_DEPLOYMENT.md). For the separate ECS/Fargate architecture, follow [docs/AWS_DEPLOYMENT.md](docs/AWS_DEPLOYMENT.md). The included automated deployment job currently targets ECS; EC2 deployment must be configured before it can run. AWS resources have **not** been created by this build.
 
-Do not commit the `.env` file to GitHub.
+This implementation replaces the older Django-template application on the integration branch. The original application remains in repository history and on `main` until the pull request is merged. Its database, evidence uploads, maps, and public-alert features are not migrated into this incident-management application. See [docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md) for the architecture and verified delivery status.
 
-### 5. Apply Database Migrations
+Production requires a secret key, PostgreSQL, shared Redis, valid allowed hosts, HTTPS, and a trusted proxy configuration. Demo mode is disabled in deployment builds; public registration is disabled by default in the AWS template. Schedule `python manage.py flushexpiredtokens` daily in your operations environment to remove expired token records. Rotate secrets through Secrets Manager, then redeploy tasks to load new values.
 
-```bash
-python manage.py migrate
-```
+The scope is a single organization workspace. Email verification, self-service password recovery, file attachments, SSO, multi-tenant organization isolation, and external notifications are not part of the supplied requirements. Administrative password recovery is available through Django's `changepassword` command.
 
-### 6. Create a Police Staff Account
-
-```bash
-python manage.py createsuperuser
-```
-
-Superusers and users marked as staff are redirected to the police dashboard after logging in.
-
-### 7. Start the Development Server
-
-```bash
-python manage.py runserver
-```
-
-Open the application at:
-
-```text
-http://127.0.0.1:8000/
-```
-
-## Application Routes
-
-| Route | Description | Access |
-|-------|-------------|--------|
-| `/` | Citizen or police dashboard | Authenticated users |
-| `/register/` | Citizen registration | Public |
-| `/login/` | User login | Public |
-| `/report-crime/` | Submit an incident report | Citizens |
-| `/view-report/<id>/` | View report details and evidence | Authenticated users |
-| `/admin-dashboard/` | Manage all reports | Police staff |
-| `/update-report/<id>/` | Update report status and notes | Police staff |
-| `/analytics/` | View report analytics | Police staff |
-| `/alerts/` | View or publish safety alerts | Authenticated users |
-| `/view-profile/` | View personal profile | Authenticated users |
-| `/edit-profile/` | Update personal information | Authenticated users |
-| `/admin/` | Django administration panel | Superusers |
-
-## Analytics Dashboard
-
-The police analytics dashboard displays:
-
-- Total number of reports
-- Pending reports
-- Reports under investigation
-- Resolved and rejected reports
-- Critical, high, and medium-priority reports
-- Status distribution using a doughnut chart
-- Priority distribution using a bar chart
-
-## Notifications
-
-CaseFlow creates notifications when:
-
-- A citizen submits a new report
-- Police staff update a report's status
-- Police staff publish a public safety alert
-
-Users can view recent notifications and mark individual or all notifications as read.
-
-## Future Improvements
-
-- Assign reports to individual investigating officers
-- Maintain a complete case activity and audit log
-- Add email and SMS notifications
-- Implement role-based permissions beyond the staff flag
-- Encrypt sensitive evidence and personal information
-- Store uploaded evidence using cloud object storage
-- Add advanced date and location-based analytics
-- Add report export to PDF
-- Add automated tests and CI/CD workflows
-- Containerize the application using Docker
-
-## Contributing
-
-Contributions are welcome.
-
-1. Fork the repository.
-2. Create a feature branch:
-
-```bash
-git checkout -b feature/feature-name
-```
-
-3. Commit your changes:
-
-```bash
-git commit -m "Add feature description"
-```
-
-4. Push the branch:
-
-```bash
-git push origin feature/feature-name
-```
-
-5. Open a pull request.
-
-## Author
-
-**Ajith Reddy**
-
-- GitHub: [@ajithreddy1234](https://github.com/ajithreddy1234)
-- Repository: [CaseFlow](https://github.com/ajithreddy1234/CaseFlow-Incident-Reporting-and-Case-Workflow-Platform)
-
----
-
-<div align="center">
-
-Built to simplify incident reporting and improve case-management transparency.
-
-</div>
+See [docs/VALIDATION.md](docs/VALIDATION.md) for what was executed locally and the remaining cloud verification boundary.

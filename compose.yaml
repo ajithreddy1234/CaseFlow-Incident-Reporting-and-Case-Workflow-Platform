@@ -1,0 +1,71 @@
+name: caseflow
+x-api-environment: &api-environment
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Copy .env.example to .env first}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,api}
+  CSRF_TRUSTED_ORIGINS: http://localhost:${WEB_PORT:-8080},http://127.0.0.1:${WEB_PORT:-8080}
+  POSTGRES_HOST: db
+  POSTGRES_DB: ${POSTGRES_DB:-caseflow}
+  POSTGRES_USER: ${POSTGRES_USER:-caseflow}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  POSTGRES_SSLMODE: disable
+  REDIS_URL: redis://cache:6379/1
+  TRUST_PROXY: "true"
+  ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+  CASEFLOW_DEMO_PASSWORD: ${CASEFLOW_DEMO_PASSWORD:-}
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-caseflow}
+      POSTGRES_USER: ${POSTGRES_USER:-caseflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+  cache:
+    image: redis:7-alpine
+    command: [redis-server, --save, "", --appendonly, "no"]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: caseflow-api:local
+    command: [python, manage.py, migrate, --noinput]
+    environment: *api-environment
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_healthy}
+    restart: "no"
+  api:
+    image: caseflow-api:local
+    environment: *api-environment
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    environment:
+      API_UPSTREAM: api:8000
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+volumes:
+  postgres_data:
