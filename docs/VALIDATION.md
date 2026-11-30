@@ -1,6 +1,6 @@
 # Validation record
 
-Verified locally on 30 November 2026. The requested delivery target was local development with deployment setup.
+Verified locally and in GitHub Actions on 30 November 2026. AWS deployment is pending server setup.
 
 | Check | Result |
 | --- | --- |
@@ -24,8 +24,8 @@ Security tests cover reporter visibility across list/detail/search/comments/acti
 
 ## Verification boundaries
 
-- The three Playwright end-to-end test specifications are supplied and wired into GitHub Actions. The Playwright runner itself was not executed locally; the central lifecycle and responsive flows were exercised through the browser automation tool instead.
-- GitHub Actions has not run in a remote repository because this delivery did not create or connect one.
+- GitHub Actions [run 46424140496](https://github.com/ajithreddy1234/caseflow/actions/runs/46424140496) passed for commit `0dc73947f373a97965f2e301512b07a32c0adbca`: 39 backend tests (97% coverage on the CI runner), 9 frontend tests, and 3 Playwright browser tests. Infrastructure and Docker smoke checks also passed. This run belongs to the initial private repository; the requested existing repository is being integrated separately.
+- The AWS deployment job was skipped because no AWS deployment role is configured. A green CI run does not establish successful cloud deployment.
 - AWS resources have not been created, and a real ECS/RDS deployment has not been exercised. The template passed local validation and the deployment script's success/failure paths were unit-tested. AWS account permissions, quotas, region availability, DNS, certificate, and first deployment must be verified when deploying.
 - Dependency audits report known advisories at the time of execution; they are not a guarantee against all vulnerabilities.
 

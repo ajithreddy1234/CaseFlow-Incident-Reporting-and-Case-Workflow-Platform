@@ -168,7 +168,9 @@ Access tokens expire after 10 minutes; refresh cookies expire after one day and 
 
 ## Deployment and operation
 
-Follow [docs/AWS_DEPLOYMENT.md](docs/AWS_DEPLOYMENT.md) for the AWS infrastructure, GitHub variables, first administrator, monitoring, backups, and rollback. AWS resources have **not** been created by this local build.
+For the existing EC2 server, start with [docs/EC2_DEPLOYMENT.md](docs/EC2_DEPLOYMENT.md). For the separate ECS/Fargate architecture, follow [docs/AWS_DEPLOYMENT.md](docs/AWS_DEPLOYMENT.md). The included automated deployment job currently targets ECS; EC2 deployment must be configured before it can run. AWS resources have **not** been created by this build.
+
+This implementation replaces the older Django-template application on the integration branch. The original application remains in repository history and on `main` until the pull request is merged. Its database, evidence uploads, maps, and public-alert features are not migrated into this incident-management application. See [docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md) for the architecture and verified delivery status.
 
 Production requires a secret key, PostgreSQL, shared Redis, valid allowed hosts, HTTPS, and a trusted proxy configuration. Demo mode is disabled in deployment builds; public registration is disabled by default in the AWS template. Schedule `python manage.py flushexpiredtokens` daily in your operations environment to remove expired token records. Rotate secrets through Secrets Manager, then redeploy tasks to load new values.
 
