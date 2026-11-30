@@ -1,0 +1,32 @@
+# Validation record
+
+Verified locally on 30 November 2026. The requested delivery target was local development with deployment setup.
+
+| Check | Result |
+| --- | --- |
+| Backend tests against PostgreSQL 17 | 39 passed |
+| Backend application coverage | 96% |
+| Frontend component/API-client tests | 9 passed |
+| TypeScript and Vite production build | Passed |
+| Database migration consistency | No pending model changes |
+| OpenAPI generation and validation | Passed, no schema warnings |
+| Django production security checks | Passed, no warnings |
+| AWS CloudFormation validation (`cfn-lint`) | Passed |
+| Python dependency audit | No known vulnerabilities in pinned runtime dependencies |
+| npm dependency audit | No known vulnerabilities after upgrading Vitest |
+| Docker images | Both built successfully |
+| Docker Compose startup | PostgreSQL, Redis, API, and web healthy; migrations completed |
+| Proxy smoke checks | Login, CSRF, HTTP-only cookie, dashboard, filtered API, SPA routes, logout passed |
+
+Browser verification used the running React application and real Django/PostgreSQL API. It covered administrator login, report creation, assignment, comments, all five workflow states, resolution notes, closure, and the resulting activity log. Desktop (1440 × 1000) and mobile (390 × 844) layouts were inspected, including mobile navigation. Navigation highlighting and route scroll behavior were corrected. The final containerized application was also opened and signed into successfully at http://localhost:8080.
+
+Security tests cover reporter visibility across list/detail/search/comments/activity/dashboard, privilege injection, unauthenticated access, refresh-token replay, logout revocation, CSRF, login throttling, disabled users, password changes, stale writes, invalid transitions, assignment restrictions, and immutable audit records. A PostgreSQL concurrency test verifies that simultaneous claims produce one successful assignment and one conflict. Deployment orchestration tests verify failure handling before service updates and detection of automatic rollback.
+
+## Verification boundaries
+
+- The three Playwright end-to-end test specifications are supplied and wired into GitHub Actions. The Playwright runner itself was not executed locally; the central lifecycle and responsive flows were exercised through the browser automation tool instead.
+- GitHub Actions has not run in a remote repository because this delivery did not create or connect one.
+- AWS resources have not been created, and a real ECS/RDS deployment has not been exercised. The template passed local validation and the deployment script's success/failure paths were unit-tested. AWS account permissions, quotas, region availability, DNS, certificate, and first deployment must be verified when deploying.
+- Dependency audits report known advisories at the time of execution; they are not a guarantee against all vulnerabilities.
+
+The local Docker application is retained for use. Temporary Vite/Django development servers and the separate test PostgreSQL container are stopped after verification. Start or stop the delivered application with the commands in the README.
